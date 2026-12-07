@@ -2,18 +2,29 @@
   "name": "bb-plugin-freehand",
   "version": "0.1.0",
   "type": "module",
-  "description": "Run bb threads with Microsoft Freehand over ACP.",
+  "description": "Run bb threads on Microsoft Freehand over ACP.",
   "keywords": [
-    "bb-plugin"
+    "bb-plugin",
+    "freehand",
+    "acp",
+    "agent-provider",
+    "coding-agent",
+    "chatgpt",
+    "anthropic",
+    "openai"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jaydeland/bb-plugin-freehand.git"
+  },
   "engines": {
     "bb": ">=0.51",
     "bbPluginSdk": ">=0.6.216"
   },
   "bb": {
     "name": "Freehand",
-    "description": "Run bb threads with Microsoft Freehand (freehand acp).",
+    "description": "Run bb threads on the Microsoft Freehand coding agent, signed in with ChatGPT or an Anthropic or OpenAI API key.",
     "branding": {
       "icon": "./icons/freehand.svg"
     },
@@ -28,7 +39,14 @@
     ],
     "app": "./app.tsx"
   },
-  "bbMarketplace": {},
+  "bbMarketplace": {
+    "category": "agents-and-providers",
+    "screenshots": [
+      "./screenshots/new-session.png",
+      "./screenshots/settings.png",
+      "./screenshots/sign-in.png"
+    ]
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "bb plugin build",
