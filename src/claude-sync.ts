@@ -2,6 +2,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSy
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { SyncReport } from "./contract.js";
+import { syncMcpServers } from "./mcp-sync.js";
 
 /** First line of the generated AGENTS.md; the sync only touches a file that starts with it. */
 export const MARKER = "<!-- bb-plugin-freehand: generated from Claude config; edits are overwritten -->";
@@ -12,12 +13,15 @@ const MAX_IMPORT_DEPTH = 5;
 export interface SyncPaths {
   readonly freehandHome: string;
   readonly claudeHome: string;
+  /** Claude's user config, which holds its user-scope `mcpServers`. */
+  readonly claudeJson: string;
 }
 
 export function defaultSyncPaths(env: NodeJS.ProcessEnv = process.env): SyncPaths {
   return {
     freehandHome: env.FREEHAND_HOME || join(homedir(), ".freehand"),
     claudeHome: env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"),
+    claudeJson: env.CLAUDE_CONFIG_DIR ? join(env.CLAUDE_CONFIG_DIR, ".claude.json") : join(homedir(), ".claude.json"),
   };
 }
 
@@ -98,7 +102,7 @@ function isLinkInto(path: string, root: string): boolean {
 
 /**
  * Mirrors ~/.claude/CLAUDE.md into ~/.freehand/AGENTS.md and links each ~/.claude/skills/<name>
- * into ~/.freehand/skills/. Turning it off removes only what an earlier sync created.
+ * into ~/.freehand/skills/, and adds Claude's user MCP servers to Freehand's config.json. Turning it off removes only what an earlier sync created.
  */
 export function syncClaudeConfig(enabled: boolean, paths: SyncPaths = defaultSyncPaths()): SyncReport {
   mkdirSync(paths.freehandHome, { recursive: true });
@@ -113,6 +117,7 @@ export function syncClaudeConfig(enabled: boolean, paths: SyncPaths = defaultSyn
     linkedSkills: [],
     skippedSkills: [],
     removed: [],
+    mcp: syncMcpServers(enabled, paths.freehandHome, paths.claudeJson),
   };
 
   const wanted = new Set<string>();

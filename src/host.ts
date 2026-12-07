@@ -1,7 +1,7 @@
 import { experimental_defineHostEntry } from "@get-bb/plugin-sdk/host";
 import { syncClaudeConfig } from "./claude-sync.js";
 import { freehandHostContract } from "./contract.js";
-import { disposeSignIn, runFreehand, startChatgptSignIn } from "./host-auth.js";
+import { disposeSignIn, runFreehand, startChatgptSignIn, startCopilotSignIn } from "./host-auth.js";
 
 // bb's daemon runs the published ACP bridge, which launches `freehand acp`.
 export { experimental_acpProviderBridge as experimental_providerBridge } from "@get-bb/plugin-sdk/provider-bridge/acp";
@@ -17,6 +17,7 @@ export default experimental_defineHostEntry({
       }),
     signOut: ({ command, provider }) => runFreehand(command, ["logout", provider]),
     startChatgptSignIn: ({ command }) => startChatgptSignIn(command),
+    startCopilotSignIn: ({ command, makeDefault }) => startCopilotSignIn(command, makeDefault),
     syncClaudeConfig: ({ enabled }) => syncClaudeConfig(enabled),
   },
   dispose: disposeSignIn,

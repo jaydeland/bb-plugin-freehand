@@ -28,8 +28,12 @@ export const rpcContract = defineRpcContract({
     output: commandResult,
   },
   signOut: {
-    input: z.object({ hostId, provider: z.enum(["chatgpt", "anthropic", "openai"]) }).strict(),
+    input: z.object({ hostId, provider: z.enum(["chatgpt", "copilot", "anthropic", "openai"]) }).strict(),
     output: commandResult,
+  },
+  startCopilotSignIn: {
+    input: z.object({ hostId, makeDefault: z.boolean() }).strict(),
+    output: z.object({ url: z.string().nullable(), code: z.string().nullable(), output: z.string() }),
   },
   startChatgptSignIn: {
     input: z.object({ hostId }).strict(),
@@ -93,7 +97,7 @@ export default async function freehandPlugin(bb: BbPluginApi): Promise<void> {
     const report = await host.call("syncClaudeConfig", { enabled }, { hostId: id });
     synced.add(id);
     bb.log.info(
-      `Claude config ${enabled ? "on" : "off"} for host ${id}: instructions ${report.instructions}, ${report.linkedSkills.length} skills linked, ${report.skippedSkills.length} skipped, ${report.removed.length} removed`,
+      `Claude config ${enabled ? "on" : "off"} for host ${id}: instructions ${report.instructions}, ${report.linkedSkills.length} skills linked, ${report.skippedSkills.length} skipped, ${report.removed.length} removed; MCP servers ${report.mcp.linked.length} added, ${report.mcp.skipped.length} skipped, ${report.mcp.removed.length} removed${report.mcp.error ? ` (${report.mcp.error})` : ""}`,
     );
     return report;
   };
@@ -128,6 +132,9 @@ export default async function freehandPlugin(bb: BbPluginApi): Promise<void> {
     },
     async startChatgptSignIn({ hostId: id }) {
       return host.call("startChatgptSignIn", { command: await commandOf() }, { hostId: id });
+    },
+    async startCopilotSignIn({ hostId: id, makeDefault }) {
+      return host.call("startCopilotSignIn", { command: await commandOf(), makeDefault }, { hostId: id });
     },
     async syncClaudeConfig({ hostId: id }) {
       return syncHost(id, (await settings.get()).exposeClaudeConfig);

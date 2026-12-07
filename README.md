@@ -44,6 +44,10 @@ The plugin's settings page has a **Freehand sign-in** section. For the host you 
 - Show `freehand status`.
 - Start **Sign in with ChatGPT** (`freehand login chatgpt --no-browser`). The sign-in page returns to
   `127.0.0.1:1455` on the host, so open the link in a browser on that machine.
+- Start **Sign in with Copilot** (`freehand login copilot --no-browser`). This is GitHub's device flow: the
+  section shows the code and the link, and you can enter the code in any browser. The host needs Freehand with
+  Copilot support: `uv tool install --python 3.12 "freehand-ai[copilot] @ git+https://github.com/microsoft/FreeHand"`.
+  The first sign-in downloads the Copilot runtime. If the code does not show in about 20 s, select the button again.
 - Save an Anthropic or OpenAI API key. bb sends the key to `freehand login <provider>` on stdin. Freehand saves it
   in `~/.freehand/auth.json`. The plugin keeps no copy, and the key is not in the command line or the bb timeline.
 - Sign out or remove a saved key.
@@ -55,10 +59,16 @@ When **Use Claude config in Freehand sessions** is on, the plugin does this on e
 - It writes `~/.freehand/AGENTS.md` from `~/.claude/CLAUDE.md`, with Claude's `@path` imports put inline.
   Freehand does not read `@` imports.
 - It links each `~/.claude/skills/<name>` into `~/.freehand/skills/`.
+- It adds Claude's user MCP servers (`mcpServers` in `~/.claude.json`) to `mcp_servers` in
+  `~/.freehand/config.json`. Stdio servers and HTTP servers with headers are copied, with their `env` and
+  `headers`, and the file is made private (mode 0600). HTTP servers without headers use an OAuth sign-in in
+  Claude, and SSE servers use a transport that Freehand does not have, so the plugin skips them. Project-scope
+  servers are not copied.
 
-It does not change an `AGENTS.md` or a skill that it did not make. When you turn it off, it removes only what it
+It does not change an `AGENTS.md`, a skill or an MCP server that it did not make, and it keeps the other
+settings in `config.json`. When you turn it off, it removes only what it
 added. The copy is made again when the plugin loads and when you select **Sync now**. `FREEHAND_HOME` and
-`CLAUDE_CONFIG_DIR` change the two folders. Claude's MCP servers are not copied.
+`CLAUDE_CONFIG_DIR` change the two folders.
 
 ## Limits
 

@@ -14,6 +14,12 @@ export const syncReportSchema = z.object({
   linkedSkills: z.array(z.string()),
   skippedSkills: z.array(z.object({ name: z.string(), reason: z.string() })),
   removed: z.array(z.string()),
+  mcp: z.object({
+    linked: z.array(z.string()),
+    skipped: z.array(z.object({ name: z.string(), reason: z.string() })),
+    removed: z.array(z.string()),
+    error: z.string().optional(),
+  }),
 });
 export type SyncReport = z.infer<typeof syncReportSchema>;
 
@@ -36,9 +42,13 @@ export const freehandHostContract = defineRpcContract({
   },
   signOut: {
     input: z
-      .object({ command, provider: z.enum(["chatgpt", "anthropic", "openai"]) })
+      .object({ command, provider: z.enum(["chatgpt", "copilot", "anthropic", "openai"]) })
       .strict(),
     output: commandResult,
+  },
+  startCopilotSignIn: {
+    input: z.object({ command, makeDefault: z.boolean() }).strict(),
+    output: z.object({ url: z.string().url().nullable(), code: z.string().nullable(), output: z.string() }),
   },
   startChatgptSignIn: {
     input: z.object({ command }).strict(),

@@ -14,7 +14,7 @@ function skill(home: string, name: string) {
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "freehand-sync-"));
-  paths = { freehandHome: join(root, "freehand"), claudeHome: join(root, "claude") };
+  paths = { freehandHome: join(root, "freehand"), claudeHome: join(root, "claude"), claudeJson: join(root, "claude.json") };
   mkdirSync(paths.claudeHome, { recursive: true });
   writeFileSync(join(paths.claudeHome, "CLAUDE.md"), "# Mine\n@rules/a.md\n```\n@not-an-import\n```\n");
   mkdirSync(join(paths.claudeHome, "rules"));

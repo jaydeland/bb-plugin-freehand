@@ -37,7 +37,11 @@ function describeSync(report: SyncReport): string {
   }
   if (report.linkedSkills.length > 0) lines.push(`Linked skills: ${report.linkedSkills.join(", ")}`);
   for (const skipped of report.skippedSkills) lines.push(`Skipped ${skipped.name}: ${skipped.reason}`);
-  if (report.removed.length > 0) lines.push(`Removed: ${report.removed.join(", ")}`);
+  if (report.mcp.linked.length > 0) lines.push(`Added MCP servers: ${report.mcp.linked.join(", ")}`);
+  for (const skipped of report.mcp.skipped) lines.push(`Skipped MCP server ${skipped.name}: ${skipped.reason}`);
+  if (report.mcp.error) lines.push(`MCP servers: ${report.mcp.error}`);
+  const removed = [...report.removed, ...report.mcp.removed];
+  if (removed.length > 0) lines.push(`Removed: ${removed.join(", ")}`);
   return lines.join("\n");
 }
 
@@ -50,6 +54,8 @@ function FreehandAuthSection() {
   const [message, setMessage] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [signInUrl, setSignInUrl] = useState<string | null>(null);
+  const [copilot, setCopilot] = useState<{ url: string; code: string } | null>(null);
+  const [copilotDefault, setCopilotDefault] = useState(false);
   const [provider, setProvider] = useState<KeyProvider>("anthropic");
   const [key, setKey] = useState("");
   const [makeDefault, setMakeDefault] = useState(true);
@@ -157,6 +163,58 @@ function FreehandAuthSection() {
           <a className="block break-all text-xs underline" href={signInUrl} target="_blank" rel="noopener noreferrer">
             Open the sign-in page
           </a>
+        ) : null}
+      </Group>
+
+      <Group title="Sign in with GitHub Copilot">
+        <p className="text-xs text-muted-foreground">
+          Uses your Copilot subscription. GitHub shows a page and a one-time code, and you can enter the code in any
+          browser. The host needs Freehand with Copilot support: uv tool install --python 3.12 "freehand-ai[copilot]".
+        </p>
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox checked={copilotDefault} onCheckedChange={(checked) => setCopilotDefault(checked === true)} />
+          Use Copilot for new sessions
+        </label>
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            disabled={disabled}
+            onClick={() =>
+              void run(async () => {
+                setCopilot(null);
+                const result = await rpc.call("startCopilotSignIn", { hostId: hostId!, makeDefault: copilotDefault });
+                if (!result.url || !result.code) return result.output || "Copilot sign-in did not start.";
+                setCopilot({ url: result.url, code: result.code });
+                window.open(result.url, "_blank", "noopener");
+                return "Enter the code on the GitHub page, then select Refresh.";
+              })
+            }
+          >
+            Sign in with Copilot
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={disabled}
+            onClick={() =>
+              void run(async () => (await rpc.call("signOut", { hostId: hostId!, provider: "copilot" })).output)
+            }
+          >
+            Sign out of Copilot
+          </Button>
+        </div>
+        {copilot ? (
+          <div className="space-y-1 text-xs">
+            <div>
+              Code: <code className="rounded bg-muted px-1 py-0.5 text-sm font-semibold">{copilot.code}</code>{" "}
+              <button type="button" className="underline" onClick={() => void navigator.clipboard?.writeText(copilot.code)}>
+                Copy
+              </button>
+            </div>
+            <a className="block break-all underline" href={copilot.url} target="_blank" rel="noopener noreferrer">
+              {copilot.url}
+            </a>
+          </div>
         ) : null}
       </Group>
 
