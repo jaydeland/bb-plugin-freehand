@@ -1,4 +1,4 @@
-// Settings section: sign Freehand in on a host and sync the Claude config toggle.
+// Settings section: sign Freehand in on a host and sync the Claude and Codex config toggles.
 import { useCallback, useEffect, useState } from "react";
 import { definePluginApp, useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "./server";
@@ -27,18 +27,28 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
+const LABEL = { claude: "Claude", codex: "Codex" } as const;
+const onOff = (on: boolean) => (on ? "on" : "off");
+const listOf = (items: { name: string; source: keyof typeof LABEL }[]) =>
+  items.map((item) => `${item.name} (${LABEL[item.source]})`).join(", ");
+
 function describeSync(report: SyncReport): string {
+  const source = report.instructionsSource ? ` from ${LABEL[report.instructionsSource]}` : "";
   const lines = [
-    report.enabled ? "Claude config is on." : "Claude config is off.",
-    `Instructions (${report.freehandHome}/AGENTS.md): ${report.instructions}`,
+    `Claude config is ${onOff(report.claude)}. Codex config is ${onOff(report.codex)}.`,
+    `Instructions (${report.freehandHome}/AGENTS.md): ${report.instructions}${source}`,
   ];
   if (report.instructions === "conflict") {
     lines.push("  AGENTS.md exists and was not made by this plugin, so it was not changed.");
   }
-  if (report.linkedSkills.length > 0) lines.push(`Linked skills: ${report.linkedSkills.join(", ")}`);
-  for (const skipped of report.skippedSkills) lines.push(`Skipped ${skipped.name}: ${skipped.reason}`);
-  if (report.mcp.linked.length > 0) lines.push(`Added MCP servers: ${report.mcp.linked.join(", ")}`);
-  for (const skipped of report.mcp.skipped) lines.push(`Skipped MCP server ${skipped.name}: ${skipped.reason}`);
+  if (report.linkedSkills.length > 0) lines.push(`Linked skills: ${listOf(report.linkedSkills)}`);
+  for (const skipped of report.skippedSkills) {
+    lines.push(`Skipped ${LABEL[skipped.source]} skill ${skipped.name}: ${skipped.reason}`);
+  }
+  if (report.mcp.linked.length > 0) lines.push(`Added MCP servers: ${listOf(report.mcp.linked)}`);
+  for (const skipped of report.mcp.skipped) {
+    lines.push(`Skipped ${LABEL[skipped.source]} MCP server ${skipped.name}: ${skipped.reason}`);
+  }
   if (report.mcp.error) lines.push(`MCP servers: ${report.mcp.error}`);
   const removed = [...report.removed, ...report.mcp.removed];
   if (removed.length > 0) lines.push(`Removed: ${removed.join(", ")}`);
@@ -49,7 +59,7 @@ function FreehandAuthSection() {
   const rpc = useRpc<typeof rpcContract>();
   const [hosts, setHosts] = useState<Host[]>([]);
   const [hostId, setHostId] = useState<string | null>(null);
-  const [claudeOn, setClaudeOn] = useState(false);
+  const [toggles, setToggles] = useState({ claude: false, codex: false });
   const [status, setStatus] = useState<string>("");
   const [message, setMessage] = useState<string>("");
   const [busy, setBusy] = useState(false);
@@ -65,7 +75,7 @@ function FreehandAuthSection() {
     rpc.call("listHosts").then(
       (result) => {
         setHosts(result.hosts);
-        setClaudeOn(result.exposeClaudeConfig);
+        setToggles({ claude: result.exposeClaudeConfig, codex: result.exposeCodexConfig });
         setHostId((current) => current ?? result.hosts.find((h) => h.connected)?.id ?? null);
       },
       (error: unknown) => setMessage(String(error)),
@@ -273,10 +283,11 @@ function FreehandAuthSection() {
         </form>
       </Group>
 
-      <Group title="Claude config">
+      <Group title="Claude and Codex config">
         <p className="text-xs text-muted-foreground">
-          Turn this on or off with “Use Claude config in Freehand sessions” above. It is {claudeOn ? "on" : "off"}.
-          Sync again after you change ~/.claude.
+          Turn these on or off with “Use Claude config in Freehand sessions” and “Use Codex config in Freehand
+          sessions” above. Claude config is {onOff(toggles.claude)}, Codex config is {onOff(toggles.codex)}. The
+          host syncs again when ~/.claude, ~/.claude.json or ~/.codex change.
         </p>
         <Button
           variant="outline"
@@ -284,8 +295,8 @@ function FreehandAuthSection() {
           disabled={disabled}
           onClick={() =>
             void run(async () => {
-              const report = await rpc.call("syncClaudeConfig", { hostId: hostId! });
-              setClaudeOn(report.enabled);
+              const report = await rpc.call("syncAgentConfig", { hostId: hostId! });
+              setToggles({ claude: report.claude, codex: report.codex });
               setSyncText(describeSync(report));
             })
           }
@@ -304,7 +315,7 @@ export default definePluginApp((app) => {
   app.slots.settingsSection({
     id: "freehand-auth",
     title: "Freehand sign-in",
-    description: "Sign Freehand in on a host, and share your Claude config with it.",
+    description: "Sign Freehand in on a host, and share your Claude or Codex config with it.",
     component: FreehandAuthSection,
   });
 });

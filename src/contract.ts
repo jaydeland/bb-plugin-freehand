@@ -6,17 +6,26 @@ const keyProvider = z.enum(["anthropic", "openai"]);
 
 const commandResult = z.object({ ok: z.boolean(), output: z.string() });
 
+const source = z.enum(["claude", "codex"]);
+const named = z.object({ name: z.string(), source });
+const skippedItem = named.extend({ reason: z.string() });
+
+export const syncTogglesSchema = z.object({ claude: z.boolean(), codex: z.boolean() }).strict();
+
 export const syncReportSchema = z.object({
-  enabled: z.boolean(),
+  claude: z.boolean(),
+  codex: z.boolean(),
   freehandHome: z.string(),
   claudeHome: z.string(),
+  codexHome: z.string(),
   instructions: z.enum(["written", "removed", "absent", "conflict", "none"]),
-  linkedSkills: z.array(z.string()),
-  skippedSkills: z.array(z.object({ name: z.string(), reason: z.string() })),
+  instructionsSource: source.nullable(),
+  linkedSkills: z.array(named),
+  skippedSkills: z.array(skippedItem),
   removed: z.array(z.string()),
   mcp: z.object({
-    linked: z.array(z.string()),
-    skipped: z.array(z.object({ name: z.string(), reason: z.string() })),
+    linked: z.array(named),
+    skipped: z.array(skippedItem),
     removed: z.array(z.string()),
     error: z.string().optional(),
   }),
@@ -54,8 +63,8 @@ export const freehandHostContract = defineRpcContract({
     input: z.object({ command }).strict(),
     output: z.object({ url: z.string().url().nullable(), output: z.string() }),
   },
-  syncClaudeConfig: {
-    input: z.object({ enabled: z.boolean() }).strict(),
+  syncAgentConfig: {
+    input: syncTogglesSchema,
     output: syncReportSchema,
   },
 });

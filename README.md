@@ -32,8 +32,8 @@ Pick **Freehand** in the new-thread provider picker.
 | Model provider | `--provider` | Freehand config |
 | Model | `--model` | Freehand config |
 | API base URL | `--api-base` | Freehand config |
-
 | Use Claude config in Freehand sessions | (see below) | off |
+| Use Codex config in Freehand sessions | (see below) | off |
 
 Flags go before `acp`, as Freehand requires.
 
@@ -52,23 +52,48 @@ The plugin's settings page has a **Freehand sign-in** section. For the host you 
   in `~/.freehand/auth.json`. The plugin keeps no copy, and the key is not in the command line or the bb timeline.
 - Sign out or remove a saved key.
 
-## Claude config toggle
+## Claude and Codex config toggles
 
-When **Use Claude config in Freehand sessions** is on, the plugin does this on each connected host:
+Each toggle shares one agent config with Freehand on each connected host.
 
-- It writes `~/.freehand/AGENTS.md` from `~/.claude/CLAUDE.md`, with Claude's `@path` imports put inline.
-  Freehand does not read `@` imports.
-- It links each `~/.claude/skills/<name>` into `~/.freehand/skills/`.
-- It adds Claude's user MCP servers (`mcpServers` in `~/.claude.json`) to `mcp_servers` in
-  `~/.freehand/config.json`. Stdio servers and HTTP servers with headers are copied, with their `env` and
-  `headers`, and the file is made private (mode 0600). HTTP servers without headers use an OAuth sign-in in
-  Claude, and SSE servers use a transport that Freehand does not have, so the plugin skips them. Project-scope
-  servers are not copied.
+| | **Use Claude config** | **Use Codex config** |
+|---|---|---|
+| Instructions to `~/.freehand/AGENTS.md` | `~/.claude/CLAUDE.md`, with its `@path` imports put inline (Freehand does not read `@` imports) | `~/.codex/AGENTS.override.md`, or `~/.codex/AGENTS.md` |
+| Skills linked into `~/.freehand/skills/` | Each `~/.claude/skills/<name>` | Each `~/.codex/skills/<name>`, but not Codex's built-in `.system` skills |
+| MCP servers added to `mcp_servers` in `~/.freehand/config.json` | User servers in `mcpServers` of `~/.claude.json` | User servers in `[mcp_servers]` of `~/.codex/config.toml` |
 
-It does not change an `AGENTS.md`, a skill or an MCP server that it did not make, and it keeps the other
-settings in `config.json`. When you turn it off, it removes only what it
-added. The copy is made again when the plugin loads and when you select **Sync now**. `FREEHAND_HOME` and
-`CLAUDE_CONFIG_DIR` change the two folders.
+MCP servers:
+
+- Stdio servers are copied with their `args`, `env` and `cwd`. HTTP servers with headers are copied with their
+  headers, and the file is made private (mode 0600).
+- Codex token settings become `${NAME}` header templates, which Freehand fills from the environment:
+  `bearer_token_env_var = "T"` becomes `Authorization: Bearer ${T}`, and each `env_http_headers` entry becomes
+  `${VAR}`. The plugin does not copy the secret.
+- The plugin skips HTTP servers without headers (they use an OAuth sign-in, which Freehand does not have), SSE
+  servers, and Codex servers with `enabled = false`. Project-scope servers are not copied.
+
+When both toggles are on, Claude wins: Claude's `CLAUDE.md` becomes `AGENTS.md`, and a Codex skill or MCP server
+with the same name as a Claude one is skipped. **Sync now** lists each skipped item and the reason.
+
+The plugin does not change an `AGENTS.md`, a skill or an MCP server that it did not make, and it keeps the other
+settings in `config.json`. When you turn a toggle off, the plugin removes only what it added from that source.
+
+### When the copy is made
+
+The plugin syncs when it loads, when a toggle changes, and when you select **Sync now**. While a toggle is on,
+the host also watches the source files: `CLAUDE.md` and each file that it imports, `~/.claude.json`,
+`~/.claude/skills/`, and `AGENTS.md`, `AGENTS.override.md`, `config.toml` and `skills/` in `~/.codex`. A change
+starts a new sync after 750 ms without more changes. The plugin rewrites a file or a link only when its content
+or target changed.
+
+`FREEHAND_HOME`, `CLAUDE_CONFIG_DIR` and `CODEX_HOME` change the three folders.
+
+### Links on macOS, Linux and Windows
+
+Skills are links, so Freehand always sees the current version of a skill. On macOS and Linux they are directory
+symlinks. On Windows they are directory junctions, which do not need admin rights or Developer Mode. Instructions
+and MCP servers are generated, not linked: Freehand cannot read `@` imports, and MCP servers are entries in a
+file with a different shape.
 
 ## Limits
 

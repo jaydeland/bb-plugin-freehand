@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-freehand",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Run bb threads on Microsoft Freehand over ACP.",
   "keywords": [
@@ -10,8 +10,10 @@
     "agent-provider",
     "coding-agent",
     "chatgpt",
-    "anthropic",
-    "openai"
+    "copilot",
+    "codex",
+    "mcp",
+    "skills"
   ],
   "license": "MIT",
   "repository": {
@@ -24,7 +26,7 @@
   },
   "bb": {
     "name": "Freehand",
-    "description": "Run bb threads on the Microsoft Freehand coding agent, signed in with ChatGPT or an Anthropic or OpenAI API key.",
+    "description": "Run bb threads on the Microsoft Freehand coding agent, with your Claude or Codex instructions, skills and MCP servers.",
     "branding": {
       "icon": "./icons/freehand.svg"
     },
@@ -54,18 +56,19 @@
   },
   "dependencies": {
     "@get-bb/plugin-sdk": "0.6.216",
-    "zod": "^4.6.5",
     "@radix-ui/react-checkbox": "^1.4.1",
     "@radix-ui/react-slot": "^1.5.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "tailwind-merge": "^3.7.0"
+    "smol-toml": "^1.9.1",
+    "tailwind-merge": "^3.7.0",
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "typescript": "^5.7.0",
-    "vitest": "^4.1.1",
     "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0"
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^4.1.1"
   }
 }

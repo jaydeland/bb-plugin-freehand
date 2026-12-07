@@ -2,7 +2,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { convertServer, syncMcpServers } from "../src/mcp-sync.js";
+import { claudeMcpSource, codexMcpSource, convertCodexServer, convertServer, syncMcpServers } from "../src/mcp-sync.js";
+
+const names = (items: { name: string }[]) => items.map((i) => i.name);
 
 let root: string;
 let home: string;
@@ -43,9 +45,9 @@ it("converts Claude server shapes", () => {
 });
 
 it("adds supported servers, keeps the person's own, and keeps other settings", () => {
-  const report = syncMcpServers(true, home, claudeJson);
-  expect(report.linked).toEqual(["docs", "files", "plain"]);
-  expect(report.skipped.map((s) => s.name)).toEqual(["mine", "oauth", "old"]);
+  const report = syncMcpServers([claudeMcpSource(claudeJson)], home);
+  expect(names(report.linked)).toEqual(["docs", "files", "plain"]);
+  expect(names(report.skipped)).toEqual(["mine", "oauth", "old"]);
   const c = config();
   expect(c.provider).toBe("anthropic");
   expect(c.mcp_servers.mine).toEqual({ command: "own" });
@@ -54,18 +56,90 @@ it("adds supported servers, keeps the person's own, and keeps other settings", (
 });
 
 it("removes only its own unedited entries when turned off", () => {
-  syncMcpServers(true, home, claudeJson);
+  syncMcpServers([claudeMcpSource(claudeJson)], home);
   const c = config();
   c.mcp_servers.plain = { command: "edited" };
   writeFileSync(join(home, "config.json"), JSON.stringify(c));
-  const report = syncMcpServers(false, home, claudeJson);
+  const report = syncMcpServers([], home);
   expect(report.removed.sort()).toEqual(["mcp_servers.docs", "mcp_servers.files"]);
   expect(Object.keys(config().mcp_servers).sort()).toEqual(["mine", "plain"]);
 });
 
 it("does not touch a config.json it cannot parse", () => {
   writeFileSync(join(home, "config.json"), "{not json");
-  const report = syncMcpServers(true, home, claudeJson);
+  const report = syncMcpServers([claudeMcpSource(claudeJson)], home);
   expect(report.error).toMatch(/not valid JSON/);
   expect(readFileSync(join(home, "config.json"), "utf8")).toBe("{not json");
+});
+
+const CODEX_TOML = `
+[mcp_servers.files]
+command = "codex-files"
+
+[mcp_servers.search]
+command = "npx"
+args = ["-y", "search"]
+env = { KEY = "k" }
+
+[mcp_servers.api]
+url = "https://api.example.com/mcp"
+bearer_token_env_var = "API_TOKEN"
+env_http_headers = { "X-Team" = "TEAM_ID" }
+http_headers = { "X-Client" = "freehand" }
+
+[mcp_servers.login]
+url = "https://login.example.com/mcp"
+
+[mcp_servers.paused]
+command = "paused"
+enabled = false
+`;
+
+function codexHome(toml = CODEX_TOML) {
+  const dir = join(root, "codex");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "config.toml"), toml);
+  return dir;
+}
+
+it("converts Codex server shapes into env templates, not secrets", () => {
+  expect(convertCodexServer({ command: "x", args: ["a"], env: { A: "1" }, cwd: "/w" })).toEqual({
+    spec: { command: "x", args: ["a"], env: { A: "1" }, cwd: "/w" },
+  });
+  expect(
+    convertCodexServer({ url: "https://a", bearer_token_env_var: "TOKEN", env_http_headers: { "X-A": "A_VAR" } }),
+  ).toEqual({ spec: { url: "https://a", headers: { "X-A": "${A_VAR}", Authorization: "Bearer ${TOKEN}" } } });
+  expect(convertCodexServer({ url: "https://a" })).toHaveProperty("reason");
+  expect(convertCodexServer({ command: "x", enabled: false })).toEqual({ reason: "is turned off in Codex" });
+});
+
+it("adds Codex servers from config.toml", () => {
+  const report = syncMcpServers([codexMcpSource(codexHome())], home);
+  expect(report.linked).toEqual([
+    { name: "api", source: "codex" },
+    { name: "files", source: "codex" },
+    { name: "search", source: "codex" },
+  ]);
+  expect(names(report.skipped)).toEqual(["login", "paused"]);
+  expect(config().mcp_servers.api.headers).toEqual({
+    "X-Client": "freehand",
+    "X-Team": "${TEAM_ID}",
+    Authorization: "Bearer ${API_TOKEN}",
+  });
+});
+
+it("lets the first source win a name clash", () => {
+  const report = syncMcpServers([claudeMcpSource(claudeJson), codexMcpSource(codexHome())], home);
+  expect(config().mcp_servers.files).toEqual({ command: "npx", args: ["-y", "files"], env: { TOKEN: "t" } });
+  expect(report.skipped).toContainEqual({ name: "files", source: "codex", reason: "the Claude server with this name is used" });
+  expect(report.linked).toContainEqual({ name: "search", source: "codex" });
+});
+
+it("keeps earlier servers when a source cannot be read", () => {
+  const codex = codexHome();
+  syncMcpServers([codexMcpSource(codex)], home);
+  writeFileSync(join(codex, "config.toml"), "[mcp_servers.broken\n");
+  const report = syncMcpServers([codexMcpSource(codex)], home);
+  expect(report.error).toMatch(/Codex MCP servers/);
+  expect(Object.keys(config().mcp_servers).sort()).toEqual(["api", "files", "mine", "search"]);
 });

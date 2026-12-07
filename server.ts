@@ -13,6 +13,7 @@ export const rpcContract = defineRpcContract({
     output: z.object({
       hosts: z.array(z.object({ id: z.string(), name: z.string(), connected: z.boolean() })),
       exposeClaudeConfig: z.boolean(),
+      exposeCodexConfig: z.boolean(),
     }),
   },
   status: { input: z.object({ hostId }).strict(), output: commandResult },
@@ -39,7 +40,7 @@ export const rpcContract = defineRpcContract({
     input: z.object({ hostId }).strict(),
     output: z.object({ url: z.string().nullable(), output: z.string() }),
   },
-  syncClaudeConfig: { input: z.object({ hostId }).strict(), output: syncReportSchema },
+  syncAgentConfig: { input: z.object({ hostId }).strict(), output: syncReportSchema },
 });
 
 const HOST_POLL_INTERVAL_MS = 30_000;
@@ -77,7 +78,14 @@ export default async function freehandPlugin(bb: BbPluginApi): Promise<void> {
       type: "boolean",
       label: "Use Claude config in Freehand sessions",
       description:
-        "Copy ~/.claude/CLAUDE.md (with its @imports) to ~/.freehand/AGENTS.md and link ~/.claude/skills into ~/.freehand/skills on each host. Off removes only what this plugin added.",
+        "On each host, copy ~/.claude/CLAUDE.md (with its @imports) to ~/.freehand/AGENTS.md, link ~/.claude/skills into ~/.freehand/skills, and add Claude's user MCP servers to Freehand. Off removes only what this plugin added.",
+      default: false,
+    },
+    exposeCodexConfig: {
+      type: "boolean",
+      label: "Use Codex config in Freehand sessions",
+      description:
+        "On each host, copy ~/.codex/AGENTS.md to ~/.freehand/AGENTS.md, link ~/.codex/skills into ~/.freehand/skills, and add the MCP servers in ~/.codex/config.toml to Freehand. Claude config wins a name clash. Off removes only what this plugin added.",
       default: false,
     },
   });
@@ -93,22 +101,23 @@ export default async function freehandPlugin(bb: BbPluginApi): Promise<void> {
 
   const host = bb.hosts.experimental_client({ contract: freehandHostContract });
   const synced = new Set<string>();
-  const syncHost = async (id: string, enabled: boolean) => {
-    const report = await host.call("syncClaudeConfig", { enabled }, { hostId: id });
+  const togglesOf = (values: Values) => ({ claude: values.exposeClaudeConfig, codex: values.exposeCodexConfig });
+  const syncHost = async (id: string, toggles: { claude: boolean; codex: boolean }) => {
+    const report = await host.call("syncAgentConfig", toggles, { hostId: id });
     synced.add(id);
     bb.log.info(
-      `Claude config ${enabled ? "on" : "off"} for host ${id}: instructions ${report.instructions}, ${report.linkedSkills.length} skills linked, ${report.skippedSkills.length} skipped, ${report.removed.length} removed; MCP servers ${report.mcp.linked.length} added, ${report.mcp.skipped.length} skipped, ${report.mcp.removed.length} removed${report.mcp.error ? ` (${report.mcp.error})` : ""}`,
+      `Agent config (Claude ${toggles.claude ? "on" : "off"}, Codex ${toggles.codex ? "on" : "off"}) for host ${id}: instructions ${report.instructions}${report.instructionsSource ? ` from ${report.instructionsSource}` : ""}, ${report.linkedSkills.length} skills linked, ${report.skippedSkills.length} skipped, ${report.removed.length} removed; MCP servers ${report.mcp.linked.length} added, ${report.mcp.skipped.length} skipped, ${report.mcp.removed.length} removed${report.mcp.error ? ` (${report.mcp.error})` : ""}`,
     );
     return report;
   };
 
   const syncAll = async (signal?: AbortSignal) => {
-    const { exposeClaudeConfig } = await settings.get();
+    const toggles = togglesOf(await settings.get());
     for (const h of await bb.sdk.hosts.list()) {
       if (signal?.aborted) return;
       if (h.status !== "connected" || synced.has(h.id)) continue;
-      await syncHost(h.id, exposeClaudeConfig).catch((error: unknown) =>
-        bb.log.warn(`Could not sync Claude config on host ${h.id}: ${String(error)}`),
+      await syncHost(h.id, toggles).catch((error: unknown) =>
+        bb.log.warn(`Could not sync agent config on host ${h.id}: ${String(error)}`),
       );
     }
   };
@@ -119,6 +128,7 @@ export default async function freehandPlugin(bb: BbPluginApi): Promise<void> {
       return {
         hosts: hosts.map((h) => ({ id: h.id, name: h.name, connected: h.status === "connected" })),
         exposeClaudeConfig: (await settings.get()).exposeClaudeConfig,
+        exposeCodexConfig: (await settings.get()).exposeCodexConfig,
       };
     },
     async status({ hostId: id }) {
@@ -136,8 +146,8 @@ export default async function freehandPlugin(bb: BbPluginApi): Promise<void> {
     async startCopilotSignIn({ hostId: id, makeDefault }) {
       return host.call("startCopilotSignIn", { command: await commandOf(), makeDefault }, { hostId: id });
     },
-    async syncClaudeConfig({ hostId: id }) {
-      return syncHost(id, (await settings.get()).exposeClaudeConfig);
+    async syncAgentConfig({ hostId: id }) {
+      return syncHost(id, togglesOf(await settings.get()));
     },
   });
 
@@ -146,20 +156,20 @@ export default async function freehandPlugin(bb: BbPluginApi): Promise<void> {
   settings.onChange((next, prev) => {
     registration.dispose();
     registration = bb.providers.register(freehandProviderDeclaration(toOptions(next)));
-    if (next.exposeClaudeConfig !== prev.exposeClaudeConfig) {
+    if (next.exposeClaudeConfig !== prev.exposeClaudeConfig || next.exposeCodexConfig !== prev.exposeCodexConfig) {
       synced.clear();
-      void syncAll().catch((error: unknown) => bb.log.warn(`Claude config sync failed: ${String(error)}`));
+      void syncAll().catch((error: unknown) => bb.log.warn(`Agent config sync failed: ${String(error)}`));
     }
   });
 
   // Apply the toggle to every connected host once, and again after it changes.
-  bb.background.service("claude-config-sync", {
+  bb.background.service("agent-config-sync", {
     async start(signal: AbortSignal): Promise<void> {
       while (!signal.aborted) {
         try {
           await syncAll(signal);
         } catch (error) {
-          bb.log.warn(`Claude config sync pass failed: ${String(error)}`);
+          bb.log.warn(`Agent config sync pass failed: ${String(error)}`);
         }
         await new Promise<void>((done) => {
           const timer = setTimeout(done, HOST_POLL_INTERVAL_MS);
