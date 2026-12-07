@@ -25,7 +25,8 @@
         "id": "freehand",
         "displayName": "Freehand"
       }
-    ]
+    ],
+    "app": "./app.tsx"
   },
   "bbMarketplace": {},
   "scripts": {
@@ -34,11 +35,19 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@get-bb/plugin-sdk": "0.6.216"
+    "@get-bb/plugin-sdk": "0.6.216",
+    "zod": "^4.6.5",
+    "@radix-ui/react-checkbox": "^1.4.1",
+    "@radix-ui/react-slot": "^1.5.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.7.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "^5.7.0",
-    "vitest": "^4.1.1"
+    "vitest": "^4.1.1",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0"
   }
 }

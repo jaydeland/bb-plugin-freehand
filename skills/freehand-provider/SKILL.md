@@ -12,3 +12,5 @@ The plugin registers provider id `freehand`. bb starts `freehand [--provider P] 
 - `freehand acp` prints the usage text: Freehand is too old. Install from main:
   `uv tool install --force --python 3.12 git+https://github.com/microsoft/FreeHand`.
 - Freehand runs commands with the user's permissions and does not ask first.
+- Sign-in and API keys: plugin settings page, section "Freehand sign-in". RPC: `bb plugin rpc call freehand status --input-file <json with hostId>`.
+- `exposeClaudeConfig` (`bb plugin config freehand set exposeClaudeConfig true`) writes ~/.freehand/AGENTS.md from ~/.claude/CLAUDE.md and links ~/.claude/skills. It never overwrites files it did not create.

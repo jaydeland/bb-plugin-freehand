@@ -1,8 +1,15 @@
 {
   "compilerOptions": {
-    "strict": true, "target": "ES2022", "module": "ESNext",
-    "moduleResolution": "bundler", "lib": ["ES2022"], "noEmit": true,
-    "skipLibCheck": true, "types": ["node"]
+    "strict": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM"],
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "paths": { "@/*": ["./*"] }
   },
-  "include": ["server.ts", "src", "test", "vitest.config.ts"]
+  "include": ["server.ts", "app.tsx", "src", "components", "lib", "test", "vitest.config.ts"]
 }

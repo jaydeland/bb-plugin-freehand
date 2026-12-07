@@ -33,7 +33,32 @@ Pick **Freehand** in the new-thread provider picker.
 | Model | `--model` | Freehand config |
 | API base URL | `--api-base` | Freehand config |
 
-Flags go before `acp`, as Freehand requires. Keep API keys in Freehand's own login, not in settings.
+| Use Claude config in Freehand sessions | (see below) | off |
+
+Flags go before `acp`, as Freehand requires.
+
+## Sign-in section
+
+The plugin's settings page has a **Freehand sign-in** section. For the host you pick, it can:
+
+- Show `freehand status`.
+- Start **Sign in with ChatGPT** (`freehand login chatgpt --no-browser`). The sign-in page returns to
+  `127.0.0.1:1455` on the host, so open the link in a browser on that machine.
+- Save an Anthropic or OpenAI API key. bb sends the key to `freehand login <provider>` on stdin. Freehand saves it
+  in `~/.freehand/auth.json`. The plugin keeps no copy, and the key is not in the command line or the bb timeline.
+- Sign out or remove a saved key.
+
+## Claude config toggle
+
+When **Use Claude config in Freehand sessions** is on, the plugin does this on each connected host:
+
+- It writes `~/.freehand/AGENTS.md` from `~/.claude/CLAUDE.md`, with Claude's `@path` imports put inline.
+  Freehand does not read `@` imports.
+- It links each `~/.claude/skills/<name>` into `~/.freehand/skills/`.
+
+It does not change an `AGENTS.md` or a skill that it did not make. When you turn it off, it removes only what it
+added. The copy is made again when the plugin loads and when you select **Sync now**. `FREEHAND_HOME` and
+`CLAUDE_CONFIG_DIR` change the two folders. Claude's MCP servers are not copied.
 
 ## Limits
 
