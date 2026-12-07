@@ -40,3 +40,14 @@ Flags go before `acp`, as Freehand requires. Keep API keys in Freehand's own log
 - Freehand has no sandbox and no approval prompts, so the provider offers only the `full` permission mode.
 - Freehand's ACP does not expose model or mode selectors yet. Use the settings above.
 - Fork, compaction, rename and archive are off.
+
+## Tests
+
+```bash
+npm install --legacy-peer-deps   # npm 10 fails on the SDK's peer deps without it
+npm test
+```
+
+`test/provider-bridge.conformance.test.ts` runs bb's conformance suite against the real ACP bridge. It launches
+`test/fixtures/fake-freehand.mjs` with the plugin's own launch spec. The fork checks are expected to fail, because
+Freehand has no `session/fork` and the plugin declares `fork: "none"`.
