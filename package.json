@@ -1,0 +1,23 @@
+{
+  "name": "bb-plugin-freehand",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Run bb threads with Microsoft Freehand over ACP.",
+  "keywords": ["bb-plugin"],
+  "license": "MIT",
+  "engines": { "bb": ">=0.51", "bbPluginSdk": ">=0.6.216" },
+  "bb": {
+    "name": "Freehand",
+    "description": "Run bb threads with Microsoft Freehand (freehand acp).",
+    "branding": { "icon": "./icons/freehand.svg" },
+    "server": "./server.ts",
+    "host": "./src/host.ts",
+    "experimental_providers": [
+      { "kind": "agent", "id": "freehand", "displayName": "Freehand" }
+    ]
+  },
+  "bbMarketplace": {},
+  "scripts": { "typecheck": "tsc --noEmit", "build": "bb plugin build" },
+  "dependencies": { "@get-bb/plugin-sdk": "0.6.216" },
+  "devDependencies": { "@types/node": "^22.0.0", "typescript": "^5.7.0" }
+}
