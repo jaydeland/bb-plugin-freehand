@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { SyncReport } from "./contract.js";
 import { isLinkInto, linkDir, linkTarget, removeLink } from "./link.js";
-import { claudeMcpSource, codexMcpSource, syncMcpServers, type McpSource } from "./mcp-sync.js";
+import { claudeMcpSource, codexMcpSource, syncMcpServers, workspaceMcpNames, type McpSource } from "./mcp-sync.js";
 import { SOURCE_IDS, SOURCE_LABELS, defaultSyncPaths, sourceHome, type SourceId, type SourceToggles, type SyncPaths } from "./sources.js";
 
 export { defaultSyncPaths, type SyncPaths } from "./sources.js";
@@ -113,6 +113,23 @@ function sourceSkills(id: SourceId, paths: SyncPaths): string[] {
     });
 }
 
+function projectDirs(file: string, key: string): string[] {
+  try {
+    const parsed = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+    const projects = parsed[key];
+    return projects && typeof projects === "object" && !Array.isArray(projects) ? Object.keys(projects) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Folders whose `.mcp.json` bb may send to a Freehand session: those Freehand trusts and those Claude knows. */
+function workspaceDirs(paths: SyncPaths): string[] {
+  return [
+    ...new Set([...projectDirs(join(paths.freehandHome, "config.json"), "projects"), ...projectDirs(paths.claudeJson, "projects")]),
+  ];
+}
+
 function mcpSources(on: readonly SourceId[], paths: SyncPaths): McpSource[] {
   return on.map((id) => (id === "claude" ? claudeMcpSource(paths.claudeJson) : codexMcpSource(paths.codexHome)));
 }
@@ -136,7 +153,7 @@ export function syncAgentConfig(toggles: SourceToggles, paths: SyncPaths = defau
     linkedSkills: [],
     skippedSkills: [],
     removed: [],
-    mcp: syncMcpServers(mcpSources(on, paths), paths.freehandHome),
+    mcp: syncMcpServers(mcpSources(on, paths), paths.freehandHome, workspaceMcpNames(workspaceDirs(paths))),
   };
 
   const wanted = new Set<string>();

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { claudeMcpSource, codexMcpSource, convertCodexServer, convertServer, syncMcpServers } from "../src/mcp-sync.js";
+import { claudeMcpSource, codexMcpSource, convertCodexServer, convertServer, syncMcpServers, workspaceMcpNames } from "../src/mcp-sync.js";
 
 const names = (items: { name: string }[]) => items.map((i) => i.name);
 
@@ -142,4 +142,22 @@ it("keeps earlier servers when a source cannot be read", () => {
   const report = syncMcpServers([codexMcpSource(codex)], home);
   expect(report.error).toMatch(/Codex MCP servers/);
   expect(Object.keys(config().mcp_servers).sort()).toEqual(["api", "files", "mine", "search"]);
+});
+
+it("skips servers that a workspace .mcp.json also has, and removes copies it added before", () => {
+  syncMcpServers([claudeMcpSource(claudeJson)], home);
+  expect(config().mcp_servers).toHaveProperty("files");
+
+  const ws = join(root, "ws");
+  mkdirSync(ws);
+  writeFileSync(join(ws, ".mcp.json"), JSON.stringify({ mcpServers: { files: { command: "x" } } }));
+  writeFileSync(join(root, "broken"), "");
+  mkdirSync(join(root, "bad"));
+  writeFileSync(join(root, "bad", ".mcp.json"), "{not json");
+
+  const report = syncMcpServers([claudeMcpSource(claudeJson)], home, workspaceMcpNames([ws, join(root, "bad"), join(root, "none")]));
+  expect(names(report.linked)).toEqual(["docs", "plain"]);
+  expect(report.skipped.find((s) => s.name === "files")?.reason).toContain(".mcp.json");
+  expect(report.removed).toEqual(["mcp_servers.files"]);
+  expect(config().mcp_servers).not.toHaveProperty("files");
 });

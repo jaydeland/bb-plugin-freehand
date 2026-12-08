@@ -111,6 +111,27 @@ export const codexMcpSource = (codexHome: string): McpSource => ({
   convert: convertCodexServer,
 });
 
+/**
+ * Names of the servers in each workspace `.mcp.json`, with the folder that has each one. bb's ACP bridge
+ * sends these servers in `session/new`, and Freehand refuses a session whose server names clash with its
+ * own config, so the sync must not copy them.
+ */
+export function workspaceMcpNames(dirs: Iterable<string>): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const dir of dirs) {
+    const file = join(dir, ".mcp.json");
+    if (!existsSync(file)) continue;
+    try {
+      const parsed = readJson(file);
+      if (!isObject(parsed) || !isObject(parsed.mcpServers)) continue;
+      for (const name of Object.keys(parsed.mcpServers)) if (!found.has(name)) found.set(name, dir);
+    } catch {
+      /* bb skips a .mcp.json it cannot parse, so it sends nothing that could clash */
+    }
+  }
+  return found;
+}
+
 function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
@@ -120,7 +141,11 @@ function same(a: unknown, b: unknown): boolean {
  * priority order, so the first one wins a name clash. A server that the person set in Freehand is never
  * changed. An entry this sync wrote that is no longer wanted, and that nobody edited, is removed.
  */
-export function syncMcpServers(sources: readonly McpSource[], freehandHome: string): McpSyncReport {
+export function syncMcpServers(
+  sources: readonly McpSource[],
+  freehandHome: string,
+  workspaceNames: ReadonlyMap<string, string> = new Map(),
+): McpSyncReport {
   const report: McpSyncReport = { linked: [], skipped: [], removed: [] };
   const configPath = join(freehandHome, "config.json");
   const manifestPath = join(freehandHome, MANIFEST);
@@ -167,6 +192,11 @@ export function syncMcpServers(sources: readonly McpSource[], freehandHome: stri
       const converted = source.convert(entries[name]);
       if ("reason" in converted) {
         report.skipped.push({ name, source: source.id, reason: converted.reason });
+        continue;
+      }
+      const workspace = workspaceNames.get(name);
+      if (workspace) {
+        report.skipped.push({ name, source: source.id, reason: `${workspace}/.mcp.json has a server with this name, which bb sends to the session` });
         continue;
       }
       if (name in written) {
